@@ -201,6 +201,7 @@ input,select,textarea{border-radius:13px;border-color:#dce4ef;background:#fbfcfe
     <label>Email</label><input id="email" type="email" placeholder="Email guru / admin" autocomplete="username">
     <label>Password</label><input id="password" type="password" placeholder="Password" autocomplete="current-password">
     <button class="btn primary full" onclick="login()">Masuk</button>
+    <button class="btn light full" style="margin-top:10px" onclick="forgotAdminPassword()">Lupa Password Admin?</button>
     <div id="loginErr" class="err"></div>
     <p class="hint">Aplikasi ini menggunakan satu database online. Data absensi yang disimpan akan terlihat dari perangkat lain yang login ke akun masing-masing.</p>
   </div>
@@ -257,6 +258,59 @@ function isAdmin(){return profile?.role==='admin';}
 function myTeacher(){return teachers.find(t=>t.user_id===profile?.id);}
 function attFor(date,teacherId){return attendance.find(a=>a.attendance_date===date&&a.teacher_id===teacherId)||{};}
 function fmtTime(t){return t?t.slice(0,5):'';}
+async function forgotAdminPassword(){
+  const err=document.getElementById('loginErr');
+  err.style.display='none';
+  const btn=document.querySelector('.loginbox button[onclick="forgotAdminPassword()"]');
+  if(btn){btn.disabled=true;btn.textContent='Mengirim tautan...';}
+  const adminEmail='suard9354@gmail.com';
+  const redirectTo=window.location.origin+window.location.pathname;
+  try{
+    const {error}=await sb.auth.resetPasswordForEmail(adminEmail,{redirectTo});
+    if(error) throw error;
+    err.textContent='Tautan untuk membuat password baru telah diminta ke email admin. Periksa Kotak Masuk dan folder Spam.';
+    err.style.display='block';
+    err.style.background='#eaf7ef';
+    err.style.color='#146c3a';
+  }catch(e){
+    err.textContent='Tautan reset belum dapat dikirim: '+(e.message||'Terjadi kesalahan. Coba lagi.');
+    err.style.display='block';
+    err.style.background='#fff0f0';
+    err.style.color='#a51d1d';
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='Lupa Password Admin?';}
+  }
+}
+function showPasswordRecoveryForm(){
+  document.getElementById('app').style.display='none';
+  document.getElementById('login').style.display='grid';
+  document.querySelector('.loginbox').innerHTML=`<div class="brand"><div class="logo">A</div><div><h1>Adi Widyalaya Cendekiawan Saraswati</h1><p>Buat Password Admin Baru</p></div></div>
+  <label>Password Baru</label><input id="newAdminPassword" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter">
+  <label>Ulangi Password Baru</label><input id="confirmAdminPassword" type="password" autocomplete="new-password" placeholder="Ketik kembali password baru">
+  <button class="btn primary full" onclick="saveRecoveredAdminPassword()">Simpan Password Baru</button>
+  <div id="recoveryErr" class="err"></div>
+  <p class="hint">Gunakan password baru yang kuat dan simpan di tempat aman.</p>`;
+}
+async function saveRecoveredAdminPassword(){
+  const p=document.getElementById('newAdminPassword').value;
+  const c=document.getElementById('confirmAdminPassword').value;
+  const err=document.getElementById('recoveryErr');
+  err.style.display='none';
+  if(p.length<8){err.textContent='Password harus minimal 8 karakter.';err.style.display='block';return;}
+  if(p!==c){err.textContent='Pengulangan password belum sama.';err.style.display='block';return;}
+  const btn=document.querySelector('.loginbox button[onclick="saveRecoveredAdminPassword()"]');
+  if(btn){btn.disabled=true;btn.textContent='Menyimpan...';}
+  const {error}=await sb.auth.updateUser({password:p});
+  if(error){
+    err.textContent='Password belum berhasil diubah: '+error.message;
+    err.style.display='block';
+    if(btn){btn.disabled=false;btn.textContent='Simpan Password Baru';}
+    return;
+  }
+  alert('Password admin berhasil diubah. Silakan login menggunakan password baru.');
+  await sb.auth.signOut();
+  window.location.replace(window.location.pathname);
+}
 async function login(){
   const e=email.value.trim(),p=password.value,err=document.getElementById('loginErr');err.style.display='none';
   if(!e||!p){err.textContent='Email dan password wajib diisi.';err.style.display='block';return}
@@ -448,12 +502,12 @@ async function editAdmin(tid,col,val){const d=document.getElementById('kdate').v
 function openTeacher(){document.getElementById('teacherModal').classList.add('open')}
 function closeTeacher(){document.getElementById('teacherModal').classList.remove('open')}
 async function addTeacher(){const name=document.getElementById('newName').value.trim(),em=document.getElementById('newEmail').value.trim();if(!name){alert('Nama wajib diisi');return}const q=await sb.from('teachers').insert({full_name:name,email:em||null,active:true}).select().single();if(q.error){toast(q.error.message);return}teachers.push(q.data);closeTeacher();render();toast('✓ Data guru tersimpan online. Akun login dibuat terpisah oleh Admin/server.');}
-sb.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){document.getElementById('login').style.display='grid';document.getElementById('app').style.display='none'}});
+sb.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){setTimeout(showPasswordRecoveryForm,0);}if(event==='SIGNED_OUT'){document.getElementById('login').style.display='grid';document.getElementById('app').style.display='none'}});
 (async()=>{try{const s=await sb.auth.getSession();if(s.data.session)await start()}catch(e){console.error(e)}})();
 </script>
 <script>
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=11',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=12',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 }
 </script>
 </body>

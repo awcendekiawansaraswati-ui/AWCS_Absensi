@@ -1,4 +1,4 @@
-const CACHE = 'awcs-pwa-v11-kop-logo';
+const CACHE = 'awcs-pwa-v12-reset-admin';
 const APP_SHELL = ['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./assets/signature_transparent.png','./assets/stamp_transparent.png','./assets/logo_yayasan.jpg','./assets/logo_sekolah.jpg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
