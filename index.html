@@ -312,11 +312,42 @@ async function saveRecoveredAdminPassword(){
   window.location.replace(window.location.pathname);
 }
 async function login(){
-  const e=email.value.trim(),p=password.value,err=document.getElementById('loginErr');err.style.display='none';
+  const e=document.getElementById('email').value.trim();
+  const p=document.getElementById('password').value;
+  const err=document.getElementById('loginErr');
+  const btn=document.querySelector('.loginbox button[onclick="login()"]');
+  err.style.display='none';
+  err.style.background='#fff0f0';err.style.color='#a51d1d';
   if(!e||!p){err.textContent='Email dan password wajib diisi.';err.style.display='block';return}
-  const r=await sb.auth.signInWithPassword({email:e,password:p});
-  if(r.error){err.textContent='Email atau password salah.';err.style.display='block';return}
-  await start();
+  if(btn){btn.disabled=true;btn.textContent='Memeriksa...';}
+  try{
+    const r=await sb.auth.signInWithPassword({email:e,password:p});
+    if(r.error){
+      const msg=String(r.error.message||'');
+      const status=Number(r.error.status||0);
+      if(status>=500||/failed to fetch|network|timeout|temporarily unavailable|service unavailable/i.test(msg)){
+        err.textContent='Layanan database AWCS sedang dipulihkan atau belum tersedia. Password Anda belum tentu salah. Coba masuk kembali setelah layanan pulih.';
+      }else if(status===429){
+        err.textContent='Terlalu banyak percobaan login. Tunggu sebentar, lalu coba kembali.';
+      }else if(/invalid login credentials/i.test(msg)){
+        err.textContent='Email atau password tidak sesuai. Periksa kembali penulisan email dan password.';
+      }else{
+        err.textContent='Login belum berhasil: '+msg;
+      }
+      err.style.display='block';
+      return;
+    }
+    try{await start();}
+    catch(e){
+      err.textContent='Akun berhasil diverifikasi, tetapi data AWCS belum dapat dimuat. Layanan database mungkin masih dipulihkan. Coba kembali sebentar lagi.';
+      err.style.display='block';
+    }
+  }catch(e){
+    err.textContent='Tidak dapat menghubungi layanan login AWCS. Periksa koneksi internet atau coba kembali setelah database pulih.';
+    err.style.display='block';
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='Masuk';}
+  }
 }
 async function start(){
   const s=await sb.auth.getSession();session=s.data.session;if(!session)return;
@@ -507,7 +538,7 @@ sb.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){setTimeout(s
 </script>
 <script>
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=12',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=13',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 }
 </script>
 </body>
